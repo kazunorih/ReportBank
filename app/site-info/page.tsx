@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 
@@ -8,6 +9,7 @@ import {
 } from "@/lib/google-analytics";
 
 import PageViewsChart from "./page-views-chart";
+import windowPhoto from "./window-photo.webp";
 
 const showAdvertising = false;
 
@@ -138,6 +140,12 @@ export default async function SiteInfoPage() {
             </div>
           </section>
         )}
+        <Image
+          src={windowPhoto}
+          alt="外の緑が透けて見えるすりガラスの窓"
+          sizes="(max-width: 624px) calc(100vw - 48px), 576px"
+          className="mx-auto h-auto w-full max-w-xl rounded-3xl"
+        />
       </div>
     </main>
   );
