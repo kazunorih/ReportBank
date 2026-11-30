@@ -18,9 +18,9 @@ def integrate(chart, fetcher=None, previous=None, previous_fiscal=None, previous
     if fetcher:
         rows.update({row["date"]: row for row in collect_statements(fetcher, chart["asOf"])})
         sources.update({s["id"]: s for s in fetcher.sources})
-    # Same completed half-year window as the chart; preserve actual fiscal dates.
+    # Keep the chart window's start and include statements through the collection date.
     start = chart["periods"][-60][:4] + ("-01-01" if chart["periods"][-60].endswith("06-30") else "-07-01")
-    rows = [row for date, row in sorted(rows.items()) if start <= date <= chart["periods"][-1]]
+    rows = [row for date, row in sorted(rows.items()) if start <= date <= chart["asOf"]]
     rows = [{**row, **{key: float(row[key]) for key in ("assets", "jgb", "other")}} for row in rows]
     used = {sid for row in rows for sid in row["sourceIds"]}
     financials = {"observations": rows, "sources": [s for sid, s in sources.items() if sid in used]}

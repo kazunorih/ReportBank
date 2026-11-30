@@ -16,6 +16,11 @@ it("keeps fiscal statement dates, the asset identity and unchanged interest seri
     expect(row.date).toMatch(/-(03-31|09-30)$/);
   }
   const assets = report.series.find(s => s.id === "bojStatementJgb")!;
+  expect(assets).toMatchObject({ latestDate: "2026-09-30", observations: expect.arrayContaining([{ date: "2026-09-30", value: 504.0079 }]) });
+  expect(report.series.find(s => s.id === "bojOtherAssets"))
+    .toMatchObject({ latestDate: "2026-09-30", observations: expect.arrayContaining([{ date: "2026-09-30", value: 121.503 }]) });
+  expect(report.sources.find(s => s.url.endsWith("/zai2611a.htm"))?.id)
+    .toBe(assets.sourceIds.at(-1));
   expect(assets.values.every(v => v === null)).toBe(true); // Never shift March onto June.
   expect(market.insight!.summary).toMatch(/分からない|判断できない|不明/);
   expect([...market.insight!.summary].length).toBeLessThanOrEqual(400);

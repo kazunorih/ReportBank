@@ -28,6 +28,13 @@ export default function ReportCharts({ report }: { report: ChartReport }) {
     period,
     ...Object.fromEntries(report.series.map((series) => [series.id, series.values[index]])) as Record<ChartSeriesId, number | null>,
   })).slice(-years * 2);
+  const lastPeriod = report.periods.at(-1) ?? "";
+  const recentBojDates = (report.series.find(series => series.id === "bojStatementJgb")?.observations ?? [])
+    .filter(row => row.date > lastPeriod).map(row => row.date);
+  const bojDates = report.periods.slice(-Math.min(years, 30) * 2).flatMap(period => [
+    period.slice(0, 4) + (period.endsWith("-06-30") ? "-03-31" : "-09-30"),
+    period,
+  ]).concat(recentBojDates);
   return (
     <section aria-label="統計図表" className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-3">
@@ -43,12 +50,10 @@ export default function ReportCharts({ report }: { report: ChartReport }) {
           const value = report.series.find(series => series.id === "topix")?.values[index];
           return value != null && period.endsWith("-12-31") ? [{ period, value }] : [];
         })} />;
-        const data = group.id === "bojComparison" ? report.periods.slice(-Math.min(years, 30) * 2).flatMap(period => {
-          const quarter = period.slice(0, 4) + (period.endsWith("06-30") ? "-03-31" : "-09-30");
-          return [quarter, period].map(date => ({ period: date, ...Object.fromEntries(report.series.map(stored => [stored.id,
+        const data = group.id === "bojComparison" ? bojDates.map(date =>
+          ({ period: date, ...Object.fromEntries(report.series.map(stored => [stored.id,
             stored.observations ? stored.observations.find(row => row.date === date)?.value ?? null : halfYearData.find(row => row.period === date)?.[stored.id] ?? null,
-          ])) as Record<ChartSeriesId, number | null> }));
-        }) : halfYearData;
+          ])) as Record<ChartSeriesId, number | null> })) : halfYearData;
         const series = displayCatalog.filter((item) => item.id !== "jgb3" && report.series.some((stored) => stored.id === item.id) &&
           (item.group === group.id || ((group.id === "loanComparison" || group.id === "bojComparison") && item.unit === "%")));
         const hasRates = group.id === "loanComparison" || group.id === "bojComparison";
