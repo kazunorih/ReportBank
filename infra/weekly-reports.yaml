@@ -214,6 +214,32 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref Alerts]
 
+  ReleaseCheckWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Handler: release_check.handler
+      CodeUri: ../workers/weekly-report/
+      Timeout: 90
+      MemorySize: 256
+      Environment:
+        Variables:
+          REPORT_TABLE: !Ref ReportsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt ReportsTable.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys: [RELEASE_CHECK]
+
+  ReleaseCheckWorkerLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ReleaseCheckWorker}'
+      RetentionInDays: 90
+
   Workflow:
     Type: AWS::Serverless::StateMachine
     Properties:
@@ -221,19 +247,54 @@ Resources:
       DefinitionSubstitutions:
         WorkerArn: !GetAtt Worker.Arn
         InsightWorkerArn: !GetAtt InsightWorker.Arn
+        ReleaseCheckWorkerArn: !GetAtt ReleaseCheckWorker.Arn
         AlertsArn: !Ref Alerts
       Policies:
         - LambdaInvokePolicy:
             FunctionName: !Ref Worker
         - LambdaInvokePolicy:
             FunctionName: !Ref InsightWorker
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ReleaseCheckWorker
         - SNSPublishMessagePolicy:
             TopicName: !GetAtt Alerts.TopicName
       Definition:
         Comment: Publish validated market data, then generate its insight independently
-        StartAt: Collect
+        StartAt: SelectMode
         TimeoutSeconds: 3600
         States:
+          SelectMode:
+            Type: Choice
+            Choices:
+              - And:
+                  - Variable: $.mode
+                    IsPresent: true
+                  - Variable: $.mode
+                    StringEquals: checkReleases
+                Next: CheckReleases
+            Default: Collect
+          CheckReleases:
+            Type: Task
+            TimeoutSeconds: 100
+            Resource: '${ReleaseCheckWorkerArn}'
+            ResultPath: $.releaseCheck
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.failure
+                Next: NotifyFailure
+            Next: CheckReleaseResult
+          CheckReleaseResult:
+            Type: Choice
+            Choices:
+              - Variable: $.releaseCheck.hasErrors
+                BooleanEquals: true
+                Next: ReleaseCheckFailure
+            Default: Done
+          ReleaseCheckFailure:
+            Type: Pass
+            Parameters:
+              failure.$: $.releaseCheck
+            Next: NotifyFailure
           Collect:
             Type: Task
             TimeoutSeconds: 910
@@ -388,7 +449,7 @@ Resources:
       Target:
         Arn: !Ref Workflow
         RoleArn: !GetAtt SchedulerRole.Arn
-        Input: '{"scheduledTime":"<aws.scheduler.scheduled-time>"}'
+        Input: '{"mode":"checkReleases","scheduledTime":"<aws.scheduler.scheduled-time>"}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 2

@@ -1,6 +1,6 @@
 # 週次レポートの実装・運用
 
-**Gemini対応：** LambdaからGemini APIを直接呼び出します。FIGURE01～05の統計・注記・プロンプトに変更があった場合のみ400字要約を生成します。[構築・更新手順](weekly-reports-aws-setup.md)を参照してください。AWSへの反映は別途必要です。
+**金曜の自動実行：** EventBridge Schedulerは毎週金曜23:00（日本時間）に `checkReleases` モードを起動します。公表一覧などで最新対象期間とリンクを確認し、DynamoDBの `RELEASE_CHECK` に媒体ごとの最新期間を保持します。初回は基準を記録し、以降の結果はStep Functionsの `CheckReleases` 出力で確認できます。手動で従来の収集・要約処理を実行する場合は `mode` を省略します。[構築・更新手順](weekly-reports-aws-setup.md)を参照してください。
 
 **初めてAWSを構築する方は、[AWS構築手順書（初心者向け）](weekly-reports-aws-setup.md)を上から順に進めてください。** 本ページは統計定義・実装の参照資料です。導入対象は `markets` モードのFIGURE01～05です。
 

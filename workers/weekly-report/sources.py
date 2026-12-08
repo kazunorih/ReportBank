@@ -18,7 +18,7 @@ ALLOWED_HOSTS = {
     "www.mhlw.go.jp",
     "www.bb.mof.go.jp", "warp.ndl.go.jp",
     "www.stat-search.boj.or.jp", "www.boj.or.jp", "www.mof.go.jp",
-    "www.meti.go.jp", "www.mlit.go.jp", "www.e-stat.go.jp", "www.jpx.co.jp",
+    "www.meti.go.jp", "www.mlit.go.jp", "www.e-stat.go.jp", "www.jpx.co.jp", "www.stat.go.jp",
     "www.flat35.com", "www.jhf.go.jp", "www.simulation.jhf.go.jp",
     "indexes.nikkei.co.jp", "www.zenginkyo.or.jp", "www.jsda.or.jp",
     "www.peajapan.org", "www.jri.co.jp", "www.jcer.or.jp",
