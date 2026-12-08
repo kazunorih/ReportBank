@@ -47,7 +47,7 @@ class InsightTests(unittest.TestCase):
     @patch.dict("os.environ", {"GEMINI_SECRET_ARN": "test-secret", "GEMINI_MODEL": MODEL})
     @patch.object(worker, "write_json")
     @patch.object(worker, "urlopen")
-    @patch.object(worker.boto3, "client")
+    @patch.object(worker, "aws_client")
     def test_bad_responses_never_produce_publishable_result(self, client, urlopen, write):
         client.return_value.get_secret_value.return_value = {"SecretString": '{"apiKey":"test-key"}'}
         outputs = [{}, {"promptFeedback": {"blockReason": "SAFETY"}}]
@@ -61,7 +61,7 @@ class InsightTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 worker.generate({"prefix": "runs/test"}, self.chart)
         urlopen.side_effect = HTTPError("https://example.test", 429, "quota", {}, None)
-        with self.assertRaises(HTTPError):
+        with self.assertRaises(worker.GeminiTransientError):
             worker.generate({"prefix": "runs/test"}, self.chart)
         write.assert_not_called()
 
@@ -71,20 +71,20 @@ class InsightTests(unittest.TestCase):
     @patch.object(worker, "table")
     @patch.object(worker, "integrate")
     @patch.object(worker, "generate")
-    def test_collection_skips_unchanged_and_keeps_publication_on_failure(self, generate, integrate, table, read, write):
+    def test_unchanged_chart_reuses_insight_and_changed_chart_queues_generation(self, generate, integrate, table, read, write):
         old = {**self.chart, **self.previous()}
-        table.return_value.get_item.return_value = {"Item": {"chart": old}}
+        table.return_value.get_item.return_value = {"Item": {"chart": old, "asOf": old["asOf"]}}
         integrate.return_value = copy.deepcopy(self.chart)
         with patch.object(worker, "build_markets", return_value=self.chart), patch.object(worker, "collect_mof", return_value={}), patch.object(worker, "collect_flat35", return_value={}), patch.object(worker, "collect_topix", return_value={}):
-            worker.collect_markets("2026-10-18", "runs/test")
-            generate.assert_not_called()
+            run = worker.collect_markets("2026-10-18", "runs/test")
+            self.assertFalse(run["generateMarketInsight"])
             self.assertEqual(integrate.return_value["insight"], old["insight"])
             table.return_value.put_item.reset_mock()
             integrate.return_value["household"]["note"] = "改定"
-            generate.side_effect = ValueError("failed")
-            with self.assertRaises(ValueError):
-                worker.collect_markets("2026-10-18", "runs/failed")
-            table.return_value.put_item.assert_not_called()
+            run = worker.collect_markets("2026-10-18", "runs/changed")
+            self.assertTrue(run["generateMarketInsight"])
+            table.return_value.put_item.assert_called_once()
+            generate.assert_not_called()
 
 
 if __name__ == "__main__":

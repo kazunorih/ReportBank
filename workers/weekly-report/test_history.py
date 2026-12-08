@@ -13,7 +13,8 @@ class HistoryTests(unittest.TestCase):
         previous['observations'].insert(0, {**previous['observations'][0], 'date': '1990-03-31'})
         result = integrate(chart, previous=previous)
         self.assertEqual(len(result['lending']['observations']), 100)
-        self.assertEqual(len(result['bojFinancials']['observations']), 14)
+        self.assertEqual(len(result['bojFinancials']['observations']), 15)
+        self.assertEqual(result['bojFinancials']['observations'][-1]['date'], '2026-09-30')
         self.assertTrue(all(row['date'] >= '1996-07-01' for row in result['bojFinancials']['observations']))
         originals = {row['date']: row for row in original['observations']}
         for row in result['lending']['observations']:

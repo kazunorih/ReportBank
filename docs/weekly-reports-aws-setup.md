@@ -433,7 +433,7 @@ PowerShellで次を実行します。これは現在のUTC時刻入りJSONを表
 4. 入力欄を手順5-1のJSONに置き換えます。`action` や `run` は入力不要です。
 5. 「実行を開始」を押し、完了まで待ちます。公表資料の取得・AI呼び出し・再試行で数分以上かかる場合があります。
 
-この操作は実際に統計を収集し、Gemini APIの無料枠を消費します。生成・検証に成功した場合だけDynamoDBの最新版を保存します。AWSの実行料金は別です。何度も連打せず、失敗時はログと無料枠を確認します。
+この操作は実際に統計を収集し、変更に応じてGemini APIを呼びます。金融統計では検証済みの図表を先にDynamoDBへ保存し、別のLambdaで要約を生成します。要約が失敗した場合は前回の要約と生成日時を保持します。失敗箇所はStep Functionsの `Collect` と `GenerateMarketInsight` で確認できます。
 
 ### 5-3. 成功を確認する
 
@@ -468,7 +468,7 @@ PowerShellで次を実行します。これは現在のUTC時刻入りJSONを表
 
 `insight` がなければ、キー未設定の図表のみ更新で成功している可能性があります。これでは今回のAI週次生成の完成条件を満たしません。`GeminiSecretArn` を確認します。
 
-**S3：** `DataBucket` → `runs/` →今回の日付→実行IDを開きます。`markets.json`、`markets-collected.json`、キー設定時の `generation-audit.json`、`raw/` を確認します。`markets.json` が今回保存された図表・本文です。バケットを公開する必要はありません。
+**S3：** `DataBucket` → `runs/` →今回の日付→実行IDを開きます。`markets.json` は収集・公開時点の図表、`markets-collected.json` は収集データです。キー設定時は要約処理の `generation-audit.json` も確認できます。最新版の要約と生成日時はDynamoDBの `CHART / MARKETS` を確認します。
 
 **確認：** 上記3か所を確認できたら次へ。失敗時は手順9の対処表を使い、スケジュールは無効のままにします。
 

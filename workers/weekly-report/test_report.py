@@ -171,7 +171,7 @@ class PublicationTests(unittest.TestCase):
     @patch.dict("os.environ", {"GEMINI_SECRET_ARN": "test-secret", "GEMINI_MODEL": "gemini-3.8-flash"})
     @patch.object(worker, "write_json")
     @patch.object(worker, "urlopen")
-    @patch.object(worker.boto3, "client")
+    @patch.object(worker, "aws_client")
     def test_market_summary_uses_only_displayed_chart_data(self, client, urlopen, write_json):
         import io
         import json
@@ -190,7 +190,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(evidence["figure03"], semantic(chart["bojFinancials"]))
         self.assertEqual(evidence["figure04"], semantic(chart["fiscal"]))
         self.assertEqual(evidence["figure05"], semantic(chart["household"]))
-        self.assertIn("①金利増減と貸出残高増減の関係", request["systemInstruction"]["parts"][0]["text"])
+        self.assertIn("①金利増減とインフレと貸出残高増減の関係", request["systemInstruction"]["parts"][0]["text"])
         self.assertIn("②政府の国債発行残高の増減と利払い費の増減", request["systemInstruction"]["parts"][0]["text"])
         self.assertIn("③日銀の国債保有残高の増減と民間金融機関に与える影響予測", request["systemInstruction"]["parts"][0]["text"])
         self.assertIn("過去50年の観測窓を主軸", request["systemInstruction"]["parts"][0]["text"])
@@ -220,7 +220,7 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(report["warnings"])
 
     @patch.dict("os.environ", {"REPORT_TABLE": "test"})
-    @patch.object(worker.boto3, "client")
+    @patch.object(worker, "aws_client")
     @patch.object(worker, "read_json")
     def test_latest_and_history_published_in_one_transaction(self, read_json, client):
         report = worker.build_report(fixture_payload())
@@ -230,11 +230,12 @@ class PublicationTests(unittest.TestCase):
         kwargs = client.return_value.transact_write_items.call_args.kwargs
         self.assertEqual(len(kwargs["TransactItems"]), 2)
         self.assertIn("reportDate < :date", kwargs["TransactItems"][1]["Put"]["ConditionExpression"])
-        self.assertEqual(kwargs["TransactItems"][0]["Put"]["ConditionExpression"], "attribute_not_exists(pk)")
+        self.assertEqual(kwargs["TransactItems"][0]["Put"]["ConditionExpression"],
+                         "attribute_not_exists(pk) AND attribute_not_exists(sk)")
 
     @patch.dict("os.environ", {"REPORT_TABLE": "test"})
     @patch.object(worker, "table")
-    @patch.object(worker.boto3, "client")
+    @patch.object(worker, "aws_client")
     @patch.object(worker, "read_json")
     def test_duplicate_delivery_keeps_original_history(self, read_json, client, table):
         report = worker.build_report(fixture_payload())
@@ -250,7 +251,7 @@ class PublicationTests(unittest.TestCase):
 
     @patch.dict("os.environ", {"REPORT_TABLE": "test"})
     @patch.object(worker, "table")
-    @patch.object(worker.boto3, "client")
+    @patch.object(worker, "aws_client")
     @patch.object(worker, "read_json")
     def test_late_old_run_only_inserts_history(self, read_json, client, table):
         report = worker.build_report(fixture_payload())
@@ -263,6 +264,57 @@ class PublicationTests(unittest.TestCase):
         table.return_value.get_item.side_effect = [{}, {"Item": {"reportDate": "2026-07-08"}}]
         self.assertEqual(worker.publish({"prefix": "runs/test", "asOf": "2026-07-01"})["status"], "archived-only")
         self.assertEqual(len(client.return_value.transact_write_items.call_args.kwargs["TransactItems"]), 1)
+
+
+class MarketPublicationTests(unittest.TestCase):
+    @patch.dict("os.environ", {"GEMINI_SECRET_ARN": "test"})
+    @patch.object(worker, "write_json")
+    @patch.object(worker, "fingerprint", return_value="new-hash")
+    @patch.object(worker, "reuse_insight", return_value=None)
+    @patch.object(worker, "integrate", return_value={"asOf": "2026-12-04"})
+    @patch.object(worker, "build_markets")
+    @patch.object(worker, "collect_topix", return_value={})
+    @patch.object(worker, "collect_flat35", return_value={})
+    @patch.object(worker, "collect_mof", return_value={})
+    @patch.object(worker, "generate", side_effect=AssertionError("API called before publication"))
+    @patch.object(worker, "table")
+    def test_publishes_chart_and_retains_previous_insight(self, table, *mocks):
+        insight = {"summary": "前回", "generatedAt": "2026-11-27T14:00:00Z"}
+        table.return_value.get_item.return_value = {
+            "Item": {"asOf": "2026-11-27", "chart": {"insight": insight}}
+        }
+        run = worker.collect_markets("2026-12-04", "runs/test")
+        self.assertTrue(run["generateMarketInsight"])
+        request = table.return_value.put_item.call_args.kwargs
+        self.assertEqual(request["Item"]["chart"]["insight"], insight)
+        self.assertEqual(request["Item"]["pendingInsightHash"], "new-hash")
+        self.assertIn("chart.insight.generatedAt", request["ConditionExpression"])
+
+    @patch.object(worker, "generate")
+    @patch.object(worker, "table")
+    def test_timeout_keeps_chart_and_retry_updates_only_insight(self, table, generate):
+        table.return_value.get_item.return_value = {"Item": {
+            "collectionKey": "runs/test/markets-collected.json",
+            "pendingInsightHash": "new-hash", "chart": {},
+        }}
+        generate.side_effect = [worker.GeminiTransientError("timeout"), {"summary": "生成済み"}]
+        with self.assertRaises(worker.GeminiTransientError):
+            worker.generate_market_insight({"prefix": "runs/test"})
+        table.return_value.update_item.assert_not_called()
+        result = worker.generate_market_insight({"prefix": "runs/test"})
+        self.assertEqual(result["status"], "insight-published")
+        request = table.return_value.update_item.call_args.kwargs
+        self.assertEqual(request["ConditionExpression"], "collectionKey = :key AND pendingInsightHash = :hash")
+        table.return_value.put_item.assert_not_called()
+
+    @patch.object(worker, "generate")
+    @patch.object(worker, "table")
+    def test_superseded_run_skips_gemini(self, table, generate):
+        table.return_value.get_item.return_value = {"Item": {
+            "collectionKey": "runs/new/markets-collected.json", "pendingInsightHash": "new-hash",
+        }}
+        self.assertEqual(worker.generate_market_insight({"prefix": "runs/old"})["status"], "no-pending-insight")
+        generate.assert_not_called()
 
 
 if __name__ == "__main__":

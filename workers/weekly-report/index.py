@@ -4,7 +4,9 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import boto3
@@ -24,20 +26,33 @@ def now():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+@lru_cache(maxsize=None)
+def aws_client(service):
+    return boto3.client(service)
+
+
 def s3():
-    return boto3.client("s3")
+    return aws_client("s3")
 
 
 def write_json(key, value):
+    body = json.dumps(value, ensure_ascii=False, allow_nan=False, default=decimal_number).encode()
+    if len(body) > 32 * 1024 * 1024:
+        raise ValueError("Report snapshot exceeds size limit")
     s3().put_object(Bucket=os.environ["REPORT_BUCKET"], Key=key,
-                    Body=json.dumps(value, ensure_ascii=False, allow_nan=False).encode(),
+                    Body=body,
                     ContentType="application/json", ServerSideEncryption="AES256")
 
 
 def read_json(key):
-    return json.loads(s3().get_object(Bucket=os.environ["REPORT_BUCKET"], Key=key)["Body"].read())
+    with s3().get_object(Bucket=os.environ["REPORT_BUCKET"], Key=key)["Body"] as body:
+        raw = body.read(32 * 1024 * 1024 + 1)
+    if len(raw) > 32 * 1024 * 1024:
+        raise ValueError("Stored report snapshot exceeds size limit")
+    return json.loads(raw)
 
 
+@lru_cache(maxsize=1)
 def table():
     return boto3.resource("dynamodb").Table(os.environ["REPORT_TABLE"])
 
@@ -95,7 +110,8 @@ def collect(event):
             if error.response["Error"]["Code"] in ("NoSuchKey", "404"):
                 continue
             raise
-        raw = response["Body"].read(15 * 1024 * 1024 + 1)
+        with response["Body"] as body:
+            raw = body.read(15 * 1024 * 1024 + 1)
         if len(raw) > 15 * 1024 * 1024:
             raise ValueError("Imported file exceeds size limit")
         observations, sources = parse_import(raw, series_id)
@@ -118,6 +134,8 @@ def collect(event):
                                "sourceIds": list(dict.fromkeys(dataset["sourceIds"] + existing["sourceIds"])),
                                **({"method": dataset["method"]} if "method" in dataset else {})}
     documents, context_failures = collect_context(fetcher)
+    if context_failures:
+        print(json.dumps({"event": "source_failed", "source": "collect_context", "count": len(context_failures)}))
     payload = {"asOf": as_of, "datasets": datasets,
                "sources": list({source["id"]: source for source in fetcher.sources}.values()),
                "documents": documents, "contextWarnings": context_failures, "collectionFailures": failures}
@@ -125,7 +143,26 @@ def collect(event):
     return {"skipped": False, "asOf": as_of, "prefix": prefix}
 
 
+MARKETS_KEY = {"pk": "CHART", "sk": "MARKETS"}
+
+
+class MarketPublicationConflict(Exception):
+    pass
+
+
+class GeminiTransientError(Exception):
+    pass
+
+
 def collect_markets(as_of, prefix):
+    collection_key = f"{prefix}/markets-collected.json"
+    previous = table().get_item(Key=MARKETS_KEY, ConsistentRead=True).get("Item") or {}
+    run = {"skipped": True, "asOf": as_of, "prefix": prefix}
+    if previous.get("asOf", "") > as_of:
+        return {**run, "generateMarketInsight": False}
+    if previous.get("collectionKey") == collection_key:
+        return {**run, "generateMarketInsight": bool(previous.get("pendingInsightHash"))}
+
     def archive(source_id, raw, metadata):
         s3().put_object(Bucket=os.environ["REPORT_BUCKET"], Key=f"{prefix}/raw/{source_id}",
                         Body=raw, ServerSideEncryption="AES256")
@@ -135,7 +172,6 @@ def collect_markets(as_of, prefix):
     seed = json.loads((Path(__file__).parent / "data" / "topix.json").read_text(encoding="utf-8"))
     datasets = seed["datasets"]
     fetcher.sources.extend(seed["sources"])
-    previous = table().get_item(Key={"pk": "CHART", "sk": "MARKETS"}, ConsistentRead=True).get("Item")
     if previous and previous.get("collectionKey"):
         saved = read_json(previous["collectionKey"])
         datasets.update(saved["datasets"])
@@ -153,26 +189,83 @@ def collect_markets(as_of, prefix):
             merged.update({row["date"]: row for row in fresh["observations"]})
             datasets[key] = {"observations": list(merged.values()), "sourceIds": list(dict.fromkeys(old["sourceIds"] + fresh["sourceIds"])),
                              **({"method": fresh["method"]} if "method" in fresh else {})}
+    retained_sources = {sid for dataset in datasets.values() for sid in dataset["sourceIds"]}
     payload = {"asOf": as_of, "datasets": datasets,
-               "sources": list({source["id"]: source for source in fetcher.sources}.values())}
-    previous_chart = previous.get("chart", {}) if previous else {}
+               "sources": list({source["id"]: source for source in fetcher.sources if source["id"] in retained_sources}.values())}
+    previous_chart = previous.get("chart", {})
     chart = integrate(build_markets(payload), fetcher, previous_chart.get("bojFinancials"), previous_chart.get("fiscal"), previous_chart.get("household"))
+    item = {**MARKETS_KEY, "asOf": as_of, "chart": chart, "collectionKey": collection_key}
+    previous_insight = previous_chart.get("insight")
     if os.environ.get("GEMINI_SECRET_ARN", "").strip():
-        chart["insight"] = reuse_insight(chart, previous_chart)
-        if chart["insight"] is None:
-            chart["insight"] = generate({"prefix": prefix}, chart=chart)
+        reusable = reuse_insight(chart, previous_chart)
+        if reusable is None:
+            item["pendingInsightHash"] = fingerprint(chart)
         else:
             write_json(f"{prefix}/generation-audit.json", {
-                "status": "unchanged", "evidenceHash": fingerprint(chart),
-                "generatedAt": chart["insight"]["generatedAt"], "model": MODEL})
-    write_json(f"{prefix}/markets-collected.json", payload)
+                "status": "unchanged", "evidenceHash": reusable["evidenceHash"],
+                "generatedAt": reusable["generatedAt"], "model": MODEL,
+            })
+    if previous_insight:
+        chart["insight"] = previous_insight
+    item = json.loads(json.dumps(item, default=decimal_number), parse_float=Decimal)
+    check_item_budget(item)
+    write_json(collection_key, payload)
     write_json(f"{prefix}/markets.json", chart)
-    table().put_item(Item=json.loads(json.dumps({"pk": "CHART", "sk": "MARKETS", "asOf": as_of,
-                                               "chart": chart, "collectionKey": f"{prefix}/markets-collected.json"}), parse_float=Decimal),
-                     ConditionExpression="attribute_not_exists(pk) OR asOf <= :asOf",
-                     ExpressionAttributeValues={":asOf": as_of})
-    # All four figures and their generated summary are published together.
-    return {"skipped": True, "asOf": as_of, "prefix": prefix, "status": "markets-published"}
+    condition = "attribute_not_exists(pk)"
+    values = {}
+    if previous:
+        condition = "asOf = :previousDate"
+        values[":previousDate"] = previous["asOf"]
+        for path, value in (("collectionKey", previous.get("collectionKey")),
+                            ("chart.insight.generatedAt", (previous_insight or {}).get("generatedAt"))):
+            if value is None:
+                condition += f" AND attribute_not_exists({path})"
+            else:
+                token = f":previous{len(values)}"
+                condition += f" AND {path} = {token}"
+                values[token] = value
+    try:
+        table().put_item(Item=item, ConditionExpression=condition,
+                         **({"ExpressionAttributeValues": values} if values else {}))
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        raise MarketPublicationConflict("Market data changed during collection") from None
+    return {**run, "generateMarketInsight": "pendingInsightHash" in item}
+
+
+def decimal_number(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    raise TypeError(f"Unsupported JSON value: {type(value).__name__}")
+
+
+def check_item_budget(item):
+    if len(json.dumps(item, ensure_ascii=False, default=decimal_number).encode()) > 320000:
+        raise ValueError("Report exceeds DynamoDB item budget")
+
+
+def generate_market_insight(event):
+    collection_key = f"{event['prefix']}/markets-collected.json"
+    current = table().get_item(Key=MARKETS_KEY, ConsistentRead=True).get("Item") or {}
+    pending = current.get("pendingInsightHash")
+    if current.get("collectionKey") != collection_key or not pending:
+        return {"status": "no-pending-insight"}
+    chart = current["chart"]
+    insight = generate(event, chart=chart)
+    updated = {**current, "chart": {**chart, "insight": insight}}
+    check_item_budget(updated)
+    try:
+        table().update_item(
+            Key=MARKETS_KEY, UpdateExpression="SET chart.insight = :insight REMOVE pendingInsightHash",
+            ConditionExpression="collectionKey = :key AND pendingInsightHash = :hash",
+            ExpressionAttributeValues={":insight": insight, ":key": collection_key, ":hash": pending},
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return {"status": "superseded"}
+    return {"status": "insight-published"}
 
 
 def build_report(payload):
@@ -204,7 +297,7 @@ def generate(event, chart=None):
     configured_model = os.environ.get("GEMINI_MODEL", MODEL)
     if configured_model != MODEL:
         raise ValueError("Only the configured Gemini model is allowed")
-    secret = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["GEMINI_SECRET_ARN"])
+    secret = aws_client("secretsmanager").get_secret_value(SecretId=os.environ["GEMINI_SECRET_ARN"])
     api_key = json.loads(secret["SecretString"])["apiKey"]
     if not isinstance(api_key, str) or not api_key.strip():
         raise ValueError("Gemini API key is not configured")
@@ -235,8 +328,15 @@ def generate(event, chart=None):
                       data=json.dumps(request_body).encode(),
                       headers={"x-goog-api-key": api_key, "Content-Type": "application/json"}, method="POST")
     # Bounded retries are owned by Step Functions; no provider/model fallback.
-    with urlopen(request, timeout=180) as response:
-        result = json.load(response)
+    try:
+        with urlopen(request, timeout=180) as response:
+            result = json.load(response)
+    except HTTPError as error:
+        if error.code in (408, 429, 500, 502, 503, 504):
+            raise GeminiTransientError(f"Gemini HTTP {error.code}") from None
+        raise ValueError(f"Gemini HTTP {error.code}") from None
+    except (TimeoutError, URLError, ConnectionError) as error:
+        raise GeminiTransientError(f"Gemini connection or read failed: {type(error).__name__}") from None
     candidates = result.get("candidates", [])
     if result.get("promptFeedback", {}).get("blockReason") or len(candidates) != 1 or candidates[0].get("finishReason") != "STOP":
         raise ValueError("Gemini response is blocked or incomplete")
@@ -269,13 +369,13 @@ def publish(event):
 
     history = {"Put": {"TableName": os.environ["REPORT_TABLE"],
                        "Item": item({"pk": "HISTORY", "sk": report["date"], **summary, "snapshotKey": f"{event['prefix']}/report.json"}),
-                       "ConditionExpression": "attribute_not_exists(pk)"}}
+                       "ConditionExpression": "attribute_not_exists(pk) AND attribute_not_exists(sk)"}}
     latest = {"Put": {"TableName": os.environ["REPORT_TABLE"],
                       "Item": item({"pk": "REPORT", "sk": "LATEST", "reportDate": report["date"], "report": report,
                                     "collectionKey": f"{event['prefix']}/collected.json"}),
                       "ConditionExpression": "attribute_not_exists(pk) OR reportDate < :date",
                       "ExpressionAttributeValues": {":date": {"S": report["date"]}}}}
-    client = boto3.client("dynamodb")
+    client = aws_client("dynamodb")
     try:
         client.transact_write_items(TransactItems=[history, latest], ClientRequestToken=hashlib.sha256(event["prefix"].encode()).hexdigest()[:36])
     except client.exceptions.TransactionCanceledException:
@@ -299,3 +399,7 @@ def handler(event, context):
     if action == "publish":
         return publish(event["run"])
     raise ValueError("Unknown task")
+
+
+def market_insight_handler(event, context):
+    return generate_market_insight(event["run"])

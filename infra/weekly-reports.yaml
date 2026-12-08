@@ -33,6 +33,7 @@ Parameters:
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
   HasGeminiSecret: !Not [!Equals [!Ref GeminiSecretArn, '']]
+  LegacyGeminiAccess: !And [!Condition HasGeminiSecret, !Equals [!Ref ReportScope, full]]
 
 Resources:
   ReportBucket:
@@ -114,7 +115,7 @@ Resources:
       Handler: index.handler
       CodeUri: ../workers/weekly-report/
       Timeout: 900
-      MemorySize: 1024
+      MemorySize: 2048
       # Use the account's shared concurrency pool; small accounts may have
       # no capacity available for reservations. Do not set this to zero.
       Environment:
@@ -139,7 +140,7 @@ Resources:
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ReportsTable.Arn
             - !If
-              - HasGeminiSecret
+              - LegacyGeminiAccess
               - Effect: Allow
                 Action: secretsmanager:GetSecretValue
                 Resource: !Ref GeminiSecretArn
@@ -151,25 +152,91 @@ Resources:
       LogGroupName: !Sub '/aws/lambda/${Worker}'
       RetentionInDays: 90
 
+  InsightWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.market_insight_handler
+      CodeUri: ../workers/weekly-report/
+      Timeout: 225
+      MemorySize: 1024
+      Environment:
+        Variables:
+          REPORT_BUCKET: !Ref ReportBucket
+          REPORT_TABLE: !Ref ReportsTable
+          GEMINI_SECRET_ARN: !Ref GeminiSecretArn
+          GEMINI_MODEL: !Ref GeminiModel
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${ReportBucket.Arn}/runs/*/generation-audit.json'
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt ReportsTable.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys: [CHART]
+            - !If
+              - HasGeminiSecret
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref GeminiSecretArn
+              - !Ref AWS::NoValue
+
+  InsightWorkerLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${InsightWorker}'
+      RetentionInDays: 90
+
+  CollectionWarningMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref WorkerLog
+      FilterPattern: '{ $.event = "source_failed" }'
+      MetricTransformations:
+        - MetricNamespace: !Sub '${AWS::StackName}/WeeklyReports'
+          MetricName: CollectionWarnings
+          MetricValue: '1'
+
+  CollectionWarningAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Weekly report continued with a failed source
+      Namespace: !Sub '${AWS::StackName}/WeeklyReports'
+      MetricName: CollectionWarnings
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
   Workflow:
     Type: AWS::Serverless::StateMachine
     Properties:
       Type: STANDARD
       DefinitionSubstitutions:
         WorkerArn: !GetAtt Worker.Arn
+        InsightWorkerArn: !GetAtt InsightWorker.Arn
         AlertsArn: !Ref Alerts
       Policies:
         - LambdaInvokePolicy:
             FunctionName: !Ref Worker
+        - LambdaInvokePolicy:
+            FunctionName: !Ref InsightWorker
         - SNSPublishMessagePolicy:
             TopicName: !GetAtt Alerts.TopicName
       Definition:
-        Comment: Collect official evidence, validate, generate, then publish atomically
+        Comment: Publish validated market data, then generate its insight independently
         StartAt: Collect
         TimeoutSeconds: 3600
         States:
           Collect:
             Type: Task
+            TimeoutSeconds: 910
             Resource: '${WorkerArn}'
             Parameters:
               action: collect
@@ -177,10 +244,11 @@ Resources:
               executionId.$: $$.Execution.Id
             ResultPath: $.run
             Retry:
-              - ErrorEquals: [States.TaskFailed]
+              - ErrorEquals: [States.TaskFailed, States.Timeout]
                 IntervalSeconds: 60
                 MaxAttempts: 2
                 BackoffRate: 2
+                JitterStrategy: FULL
             Catch:
               - ErrorEquals: [States.ALL]
                 ResultPath: $.failure
@@ -189,12 +257,45 @@ Resources:
           AlreadyPublished:
             Type: Choice
             Choices:
+              - And:
+                  - Variable: $.run.generateMarketInsight
+                    IsPresent: true
+                  - Variable: $.run.generateMarketInsight
+                    BooleanEquals: true
+                Next: GenerateMarketInsight
               - Variable: $.run.skipped
                 BooleanEquals: true
                 Next: Done
             Default: Generate
+          GenerateMarketInsight:
+            Type: Task
+            TimeoutSeconds: 240
+            Resource: '${InsightWorkerArn}'
+            Parameters:
+              run.$: $.run
+            ResultPath: $.insight
+            Retry:
+              - ErrorEquals: [GeminiTransientError, Sandbox.Timedout, States.Timeout, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException]
+                IntervalSeconds: 30
+                MaxAttempts: 2
+                BackoffRate: 2
+                JitterStrategy: FULL
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.failure
+                Next: NotifyInsightFailure
+            Next: Done
+          NotifyInsightFailure:
+            Type: Task
+            Resource: arn:aws:states:::sns:publish
+            Parameters:
+              TopicArn: '${AlertsArn}'
+              Subject: ReportBank market data published but Gemini insight failed
+              Message.$: States.JsonToString($.failure)
+            Next: Failed
           Generate:
             Type: Task
+            TimeoutSeconds: 240
             Resource: '${WorkerArn}'
             Parameters:
               action: generate
@@ -205,6 +306,7 @@ Resources:
                 IntervalSeconds: 60
                 MaxAttempts: 2
                 BackoffRate: 2
+                JitterStrategy: FULL
             Catch:
               - ErrorEquals: [States.ALL]
                 ResultPath: $.failure
@@ -212,6 +314,7 @@ Resources:
             Next: Publish
           Publish:
             Type: Task
+            TimeoutSeconds: 120
             Resource: '${WorkerArn}'
             Parameters:
               action: publish
@@ -222,6 +325,7 @@ Resources:
                 IntervalSeconds: 10
                 MaxAttempts: 2
                 BackoffRate: 2
+                JitterStrategy: FULL
             Catch:
               - ErrorEquals: [States.ALL]
                 ResultPath: $.failure
