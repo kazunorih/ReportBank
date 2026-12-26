@@ -1,7 +1,7 @@
 """Import official calendar-year nominal/real GDP totals, in billion yen.
 
 python scripts/import-gdp-totals.py [--source-dir tmp/gdp-totals]
-The selected release is 2026 Q2 second preliminary (2026-09-08).
+The selected release is 2026 Q3 second preliminary (2026-12-08).
 """
 import argparse
 import csv
@@ -14,8 +14,8 @@ import re
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe262_2/"
-FILES = {"nominal": "gaku-mcy2622.csv", "real": "gaku-jcy2622.csv"}
+BASE = "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe263_2/"
+FILES = {"nominal": "gaku-mcy2632.csv", "real": "gaku-jcy2632.csv"}
 
 
 def parse(data, kind):
@@ -56,7 +56,7 @@ def main():
         parsed[kind] = parse(raw, kind)
         sources.append(dict(id=kind, url=url, sha256=hashlib.sha256(raw).hexdigest()))
     result = dict(unit="10億円", realBaseYear=2020, firstYear=1994, latestYear=2025,
-                  releaseDate="2026-09-08", releaseName="2026年4–6月期2次速報",
+                  releaseDate="2026-12-08", releaseName="2026年7–9月期2次速報",
                   indexUrl=BASE + "gdemenuja.html", retrievedAt=datetime.now(timezone.utc).isoformat(),
                   points=[dict(year=y, nominal=parsed["nominal"][y], real=parsed["real"][y]) for y in parsed["nominal"]], sources=sources)
     (ROOT / "lib/reports/data/gdp-totals.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

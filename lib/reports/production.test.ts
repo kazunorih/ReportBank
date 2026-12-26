@@ -18,8 +18,8 @@ describe("official production series", () => {
     for (const p of productionData.selfSufficiency) expect(p.rate).toBeGreaterThanOrEqual(0);
   });
   it("uses nominal GDP amounts, not the PDF's rounded composition ratios", () => {
-    expect(productionData.industry.map(p => p.year)).toEqual(Array.from({ length: 31 }, (_, i) => 1994 + i));
-    expect(productionData.industry.at(-1)).toMatchObject({ year: 2024, mining: 355.3, manufacturing: 119345.1, construction: 33514.2 });
+    expect(productionData.industry.map(p => p.year)).toEqual(Array.from({ length: 32 }, (_, i) => 1994 + i));
+    expect(productionData.industry.at(-1)).toMatchObject({ year: 2025, mining: 372.8, manufacturing: 131704.4, construction: 39270, total: 171347.2 });
     for (const p of productionData.industry) expect(p.mining + p.manufacturing + p.construction).toBeCloseTo(p.total, 1);
   });
 });

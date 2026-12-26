@@ -3,10 +3,10 @@
   "realBaseYear": 2020,
   "firstYear": 1994,
   "latestYear": 2025,
-  "releaseDate": "2026-09-08",
-  "releaseName": "2026年4–6月期2次速報",
-  "indexUrl": "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe262_2/gdemenuja.html",
-  "retrievedAt": "2026-11-07T01:28:16.457280+00:00",
+  "releaseDate": "2026-12-08",
+  "releaseName": "2026年7–9月期2次速報",
+  "indexUrl": "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe263_2/gdemenuja.html",
+  "retrievedAt": "2026-12-25T22:01:11.250606+00:00",
   "points": [
     {
       "year": 1994,
@@ -145,40 +145,40 @@
     },
     {
       "year": 2021,
-      "nominal": 573687.7,
-      "real": 574163.7
+      "nominal": 573702.4,
+      "real": 574123.7
     },
     {
       "year": 2022,
-      "nominal": 584501.3,
-      "real": 581290.7
+      "nominal": 584458.2,
+      "real": 581446.8
     },
     {
       "year": 2023,
-      "nominal": 616659.4,
-      "real": 586498.2
+      "nominal": 617311.8,
+      "real": 586591.3
     },
     {
       "year": 2024,
-      "nominal": 636893.3,
-      "real": 586884.0
+      "nominal": 641025.2,
+      "real": 590142.4
     },
     {
       "year": 2025,
-      "nominal": 666440.7,
-      "real": 593689.9
+      "nominal": 672084.3,
+      "real": 597882.3
     }
   ],
   "sources": [
     {
       "id": "nominal",
-      "url": "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe262_2/tables/gaku-mcy2622.csv",
-      "sha256": "670fd1130075925c8e015e1c4da6f01f1d90d9d77fd7c182615e16146cb2cbe9"
+      "url": "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe263_2/tables/gaku-mcy2632.csv",
+      "sha256": "5b5cfa8b503371e9db2c4c68c94b080c25259053e03ab5c71d8a8c603a337788"
     },
     {
       "id": "real",
-      "url": "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe262_2/tables/gaku-jcy2622.csv",
-      "sha256": "643aa68da128ae4bb7739b426f8f822736cc16fcfeab7381e82eeecc4911bf4b"
+      "url": "https://www.esri.cao.go.jp/jp/sna/data/data_list/sokuhou/files/2026/qe263_2/tables/gaku-jcy2632.csv",
+      "sha256": "23d113e4414143c84d0cc75bf0a0690d1ce5521e3dcad6f347492d01de22c397"
     }
   ]
 }

@@ -108,7 +108,7 @@ def main():
     if digest != source["sha256"]:
         raise ValueError("Workbook differs from FIGURE03. Refresh FIGURE03 first to keep the data vintage consistent.")
     result = parse(read_nominal(path))
-    result.update(source=source, retrievedAt=production["retrievedAt"], processedAt=datetime.now(timezone.utc).isoformat())
+    result.update(source=source, retrievedAt=production.get("industryRetrievedAt", production["retrievedAt"]), processedAt=datetime.now(timezone.utc).isoformat())
     for point, factory in zip(result["points"], production["industry"], strict=True):
         if point["year"] != factory["year"] or any(point[k] != factory[label] for k, label in [("sector2", "mining"), ("sector3", "manufacturing"), ("sector5", "construction")]):
             raise ValueError("FIGURE03 observation mismatch")

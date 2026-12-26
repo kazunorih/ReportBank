@@ -27,6 +27,10 @@ describe("USD nominal GDP at annual average exchange rates", () => {
       expect(point.nominalOnly).toBe(point.total);
       expect(usdGdpSeries.every(item => point[item.key] === null)).toBe(true);
     }
+    const latest = usdGdpData.find(point => point.year === 2025)!;
+    expect(latest.nominalOnly).toBeNull();
+    expect(usdGdpSeries.every(item => latest[item.key] !== null)).toBe(true);
+    expect(latest.total).toBeCloseTo(4.490803220130918, 12);
     expect(exchange.sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(exchange.points.every(rate => rate.yenPerUsd > 0)).toBe(true);
   });

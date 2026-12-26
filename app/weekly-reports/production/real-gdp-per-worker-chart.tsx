@@ -2,7 +2,7 @@
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartScale } from "@/lib/reports/chart-scale";
-import totals from "@/lib/reports/data/gdp-totals.json";
+import totals from "@/lib/reports/data/gdp-totals-2026-09-08.json";
 import labour from "@/lib/reports/data/labour-force.json";
 import FixedAxisChart, { plotMargin, xAxisHeight } from "../fixed-axis-chart";
 
@@ -44,7 +44,7 @@ export default function RealGdpPerWorkerChart() {
         </ResponsiveContainer>
       </FixedAxisChart>
       <p className="mt-5 text-xs leading-6 text-slate-500">
-        実質GDPはFIGURE 01と同じ内閣府の暦年値、就業者総数はFIGURE 01-3と同じ総務省統計局「労働力調査」の10月分を使用しています。
+        実質GDPは内閣府「<a href={totals.indexUrl} className="text-sky-700 underline">{totals.releaseName}</a>」（{totals.releaseDate}公表）の暦年値を使用しています。FIGURE 01とは改訂時点が異なります。就業者総数はFIGURE 01-3と同じ総務省統計局「労働力調査」の10月分です。
       </p>
     </section>
   );

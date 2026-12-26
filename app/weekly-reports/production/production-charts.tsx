@@ -51,7 +51,7 @@ function AnnualFigure({ agricultural }: { agricultural: boolean }) {
     <h2 id={id} className="mt-2 text-xl font-semibold sm:text-2xl">{title}</h2>
     <p className="mt-3 text-sm leading-7 text-slate-500">{agricultural
       ? "1975～2024年の農業総産出額を、米・野菜・畜産・その他の積み上げ棒グラフで表示。食料自給率は1975～2025年度（2025年度は概算）を右軸の折れ線で重ねています。"
-      : "1994～2024年の第2次産業（鉱業・製造業・建設業）の名目GDP実額を積み上げ表示。同一の2020年基準・2008SNAで取得できる全期間です。"}</p>
+      : "1994～2025年の第2次産業（鉱業・製造業・建設業）の名目GDP実額を積み上げ表示。同一の2020年基準・2008SNAで取得できる全期間です。"}</p>
     <FixedAxisChart left={left} right={agricultural ? right : undefined} leftUnit={agricultural ? "農業総産出額（兆円）" : "名目GDP（兆円）"}
       rightUnit="食料自給率（%）" minWidth={Math.max(900, data.length * 68 + 120)} height={380} label={`${title}の年次推移`}>
       <ResponsiveContainer width="100%" height="100%">
