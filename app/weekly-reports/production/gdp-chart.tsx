@@ -11,7 +11,8 @@ const colors = ["#7bb9e5", "#b6a0df", "#73c9b3", "#edc278", "#e6a3b5", "#8aabd1"
 const series = [...gdp.series.map((item, index) => ({ ...item, color: colors[index] })), { key: "other", name: "その他", color: "#cbd5e1" }];
 const realSeries = { key: "real", name: "実質GDP（2020年連鎖価格）", color: "#be4565" };
 const totalSeries = { key: "nominalOnly", name: "名目GDP（総額のみ）", color: "#64748b" };
-const legend = [realSeries, totalSeries, ...series.toReversed()];
+const hasTotalsOnly = totals.latestYear > gdp.latestYear;
+const legend = [realSeries, ...(hasTotalsOnly ? [totalSeries] : []), ...series.toReversed()];
 const format = (value: number) => value.toLocaleString("ja-JP", { maximumFractionDigits: 4 });
 
 export default function GdpChart() {
@@ -32,7 +33,7 @@ export default function GdpChart() {
   return <section className="min-w-0 rounded-2xl bg-white px-4 py-6 sm:p-6" aria-labelledby="nominal-gdp">
     <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 01</p>
     <h2 id="nominal-gdp" className="mt-2 text-xl font-semibold sm:text-2xl">日本のGDP推移</h2>
-    <p className="mt-3 text-sm leading-7 text-slate-500">{gdp.firstYear}～{totals.latestYear}年の名目GDPを棒、実質GDPを折れ線で表示。{gdp.latestYear}年までは{gdp.rankingYear}年のGDP構成比が大きい10産業（「その他のサービス」を除く）と「その他」の積み上げ、2025年は内訳を示さず総額のみの棒で表示しています。棒の上の数値は各年の名目GDP総額（兆円、小数第1位まで）です。横にスクロールして全期間を確認できます。</p>
+    <p className="mt-3 text-sm leading-7 text-slate-500">{gdp.firstYear}～{totals.latestYear}年の名目GDPを棒、実質GDPを折れ線で表示。{gdp.latestYear}年までは{gdp.rankingYear}年のGDP構成比が大きい10産業（「その他のサービス」を除く）と「その他」の積み上げで表示しています。{hasTotalsOnly && `${gdp.latestYear + 1}年以降は産業別内訳を示さず総額のみを表示しています。`}棒の上の数値は各年の名目GDP総額（兆円、小数第1位まで）です。横にスクロールして全期間を確認できます。</p>
     <FixedAxisChart left={left} leftUnit="GDP（兆円、実質は2020年連鎖価格）" minWidth={Math.max(900, data.length * 60 + 120)} height={380} label="日本の名目・実質GDPの年次推移">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={plotMargin} accessibilityLayer>
@@ -44,17 +45,17 @@ export default function GdpChart() {
           {series.map(item => <Bar key={item.key} dataKey={item.key} name={item.name} stackId="gdp" fill={item.color} isAnimationActive={false}>
             {item.key === "other" && <LabelList dataKey="total" position="top" offset={6} fontSize={11} fill="#475569" formatter={value => Number(value).toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} />}
           </Bar>)}
-          <Bar dataKey={totalSeries.key} name={totalSeries.name} stackId="gdp" fill={totalSeries.color} isAnimationActive={false}>
+          {hasTotalsOnly && <Bar dataKey={totalSeries.key} name={totalSeries.name} stackId="gdp" fill={totalSeries.color} isAnimationActive={false}>
             <LabelList dataKey="nominalOnly" position="top" offset={6} fontSize={11} fill="#475569" formatter={value => Number(value).toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} />
-          </Bar>
+          </Bar>}
           <Line dataKey={realSeries.key} name={realSeries.name} stroke={realSeries.color} strokeWidth={2.5} dot={false} connectNulls={false} isAnimationActive={false} />
         </ComposedChart>
       </ResponsiveContainer>
     </FixedAxisChart>
     <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="凡例">{legend.map(item => <li key={item.key} className="flex items-center gap-2"><span aria-hidden="true" className={item.key === "real" ? "h-0.5 w-4 shrink-0" : "h-3 w-3 shrink-0"} style={{ background: item.color }} />{item.name}</li>)}</ul>
-    <p className="mt-5 text-xs leading-6 text-slate-500">FIGURE03と同じ内閣府「2024年度国民経済計算」の経済活動別国内総生産（名目、2020年基準・2008SNA）を使用しています。各年1～12月の名目付加価値額で、生産額や売上高とは異なります。FIGURE02の農業総産出額は加算していません。</p>
+    <p className="mt-5 text-xs leading-6 text-slate-500">FIGURE03と同じ内閣府「2025年度国民経済計算」の経済活動別国内総生産（名目、2020年基準・2008SNA）を使用しています。各年1～12月の名目付加価値額で、生産額や売上高とは異なります。FIGURE02の農業総産出額は加算していません。</p>
     <p className="mt-2 text-xs leading-6 text-slate-500">「その他」の産業：{gdp.otherIndustries.join("、")}。棒全体を公表GDP総額に一致させるため、「その他」には輸入品に課される税・関税、総資本形成に係る消費税の控除、統計上の不突合と丸め差も含みます。</p>
-    <p className="mt-2 text-xs leading-6 text-slate-500">2025年の名目総額と全期間の実質総額は、内閣府「{totals.releaseName}」（{totals.releaseDate}公表）の支出側・暦年実額です。年度値や四半期の年率換算値ではありません。実質GDPは価格変動の影響を除いた2020年連鎖価格。名目の産業別内訳は2024年度年次推計を維持しており、速報の改訂時点と異なります。</p>
+    <p className="mt-2 text-xs leading-6 text-slate-500">全期間の実質総額は、内閣府「{totals.releaseName}」（{totals.releaseDate}公表）の支出側・暦年実額です。年度値や四半期の年率換算値ではありません。実質GDPは価格変動の影響を除いた2020年連鎖価格。名目GDP総額は12月22日公表の年次推計と12月8日公表の支出側速報で一致することを確認しています。</p>
     <details className="mt-4 text-sm text-slate-600">
       <summary className="w-fit cursor-pointer rounded py-2 text-sky-700 focus-visible:outline-2">年別の数値を見る</summary>
       <div className="mt-2 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="産業別名目GDPの数値表">

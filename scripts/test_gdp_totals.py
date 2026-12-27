@@ -13,7 +13,9 @@ class GdpTotalsTests(unittest.TestCase):
     def test_published_series_and_2025(self):
         data = json.loads((ROOT / "lib/reports/data/gdp-totals.json").read_text(encoding="utf-8"))
         self.assertEqual([p["year"] for p in data["points"]], list(range(1994, 2026)))
-        self.assertEqual(data["points"][-1], dict(year=2025, nominal=666440.7, real=593689.9))
+        self.assertEqual(data["points"][-1], dict(year=2025, nominal=672084.3, real=597882.3))
+        self.assertEqual(data["releaseDate"], "2026-12-08")
+        self.assertEqual(data["points"][-2], dict(year=2024, nominal=641025.2, real=590142.4))
         self.assertEqual(data["realBaseYear"], 2020)
         self.assertTrue(all(p["real"] > 0 and p["nominal"] > 0 for p in data["points"]))
         self.assertTrue(all(len(s["sha256"]) == 64 for s in data["sources"]))

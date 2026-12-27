@@ -22,8 +22,8 @@ SOURCES = [
          url="https://www.e-stat.go.jp/stat-search/file-download?fileKind=0&statInfId=000040426619"),
     dict(id="selfSufficiency", name="農林水産省・総合食料自給率の推移", file="self-sufficiency.xls",
          url="https://www.maff.go.jp/j/zyukyu/zikyu_ritu/attach/xls/012-7.xls"),
-    dict(id="industry", name="内閣府・2024年度国民経済計算 経済活動別国内総生産（名目）", file="industry.xlsx",
-         url="https://www.esri.cao.go.jp/jp/sna/data/data_list/kakuhou/files/2024/tables/2024fcm3n_jp.xlsx"),
+    dict(id="industry", name="内閣府・2025年度国民経済計算 経済活動別国内総生産（名目）", file="industry.xlsx",
+         url="https://www.esri.cao.go.jp/jp/sna/data/data_list/kakuhou/files/2025/tables/2025fcm3n_jp.xlsx"),
 ]
 
 
@@ -78,7 +78,12 @@ def parse(directory):
         rates.append(dict(year=year, rate=value, provisional="概算" in str(food[4][col])))
     consecutive(rates, 1975)
 
-    industry = read_rows(directory / SOURCES[2]["file"])["実数"]
+    factory = parse_industry(directory / SOURCES[2]["file"])
+    return dict(agriculture=farm, selfSufficiency=rates, industry=factory)
+
+
+def parse_industry(path):
+    industry = read_rows(path)["実数"]
     if "名目" not in str(industry[0][0]) or "１０億円" not in str(industry[3][0]):
         raise ValueError("Expected nominal GDP in billion yen")
     rows = {key: next(r for r in industry if str(r[0]).strip().endswith(label))
@@ -90,23 +95,33 @@ def parse(directory):
         values = {key: number(row[col]) for key, row in rows.items()}
         factory.append(dict(year=int(year), **values, total=round(sum(values.values()), 1)))
     consecutive(factory, 1994)
-    return dict(agriculture=farm, selfSufficiency=rates, industry=factory)
+    return factory
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path)
+    parser.add_argument("--industry-only", action="store_true", help="Refresh FIGURE03 without changing agricultural data or provenance")
     args = parser.parse_args()
+    sources = SOURCES[2:] if args.industry_only else SOURCES
+    output = ROOT / "lib/reports/data/production.json"
     with tempfile.TemporaryDirectory() as temp:
         directory = args.source_dir or Path(temp)
         if args.source_dir is None:
-            for source in SOURCES:
+            for source in sources:
                 with urlopen(source["url"], timeout=90) as response:
                     (directory / source["file"]).write_bytes(response.read())
-        result = parse(directory)
-        result["retrievedAt"] = datetime.now(timezone.utc).isoformat()
-        result["sources"] = [{**source, "sha256": hashlib.sha256((directory / source["file"]).read_bytes()).hexdigest()} for source in SOURCES]
-        output = ROOT / "lib/reports/data/production.json"
+        retrieved = datetime.now(timezone.utc).isoformat()
+        metadata = [{**source, "sha256": hashlib.sha256((directory / source["file"]).read_bytes()).hexdigest()} for source in sources]
+        if args.industry_only:
+            result = json.loads(output.read_text(encoding="utf-8"))
+            result["industry"] = parse_industry(directory / SOURCES[2]["file"])
+            result["sources"] = [metadata[0] if source["id"] == "industry" else source for source in result["sources"]]
+        else:
+            result = parse(directory)
+            result["retrievedAt"] = retrieved
+            result["sources"] = metadata
+        result["industryRetrievedAt"] = retrieved
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         for key in ("agriculture", "selfSufficiency", "industry"):
             print(key, len(result[key]), result[key][0], result[key][-1])

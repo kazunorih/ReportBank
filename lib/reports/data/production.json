@@ -851,30 +851,37 @@
     {
       "year": 2021,
       "mining": 271.7,
-      "manufacturing": 112857.5,
-      "construction": 33472.2,
-      "total": 146601.4
+      "manufacturing": 112857.3,
+      "construction": 33601.3,
+      "total": 146730.3
     },
     {
       "year": 2022,
-      "mining": 348.6,
-      "manufacturing": 110100.2,
-      "construction": 33211.8,
-      "total": 143660.6
+      "mining": 348.8,
+      "manufacturing": 110100.4,
+      "construction": 32773,
+      "total": 143222.2
     },
     {
       "year": 2023,
-      "mining": 362.6,
-      "manufacturing": 120054.3,
-      "construction": 34934.5,
-      "total": 155351.4
+      "mining": 363.1,
+      "manufacturing": 120638.8,
+      "construction": 35323.5,
+      "total": 156325.4
     },
     {
       "year": 2024,
-      "mining": 355.3,
-      "manufacturing": 119345.1,
-      "construction": 33514.2,
-      "total": 153214.6
+      "mining": 363.6,
+      "manufacturing": 125395.2,
+      "construction": 36479.8,
+      "total": 162238.6
+    },
+    {
+      "year": 2025,
+      "mining": 372.8,
+      "manufacturing": 131704.4,
+      "construction": 39270,
+      "total": 171347.2
     }
   ],
   "retrievedAt": "2026-10-28T12:32:36.423425+00:00",
@@ -895,10 +902,11 @@
     },
     {
       "id": "industry",
-      "name": "内閣府・2024年度国民経済計算 経済活動別国内総生産（名目）",
+      "name": "内閣府・2025年度国民経済計算 経済活動別国内総生産（名目）",
       "file": "industry.xlsx",
-      "url": "https://www.esri.cao.go.jp/jp/sna/data/data_list/kakuhou/files/2024/tables/2024fcm3n_jp.xlsx",
-      "sha256": "89565ff9bbf92f8533507200f2b72f9d619535ea78ef20b401b0e35c5f9cecbb"
+      "url": "https://www.esri.cao.go.jp/jp/sna/data/data_list/kakuhou/files/2025/tables/2025fcm3n_jp.xlsx",
+      "sha256": "2a92d641a1e8b75c6d425a716a87fc7ac9c8fd498f4c3817ace8fa7146b1f0c9"
     }
-  ]
+  ],
+  "industryRetrievedAt": "2026-12-25T22:01:10.930063+00:00"
 }

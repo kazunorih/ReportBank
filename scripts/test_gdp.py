@@ -29,7 +29,7 @@ class GdpTests(unittest.TestCase):
 
     def test_every_stack_equals_official_gdp(self):
         keys = [s["key"] for s in self.data["series"]]
-        self.assertEqual([p["year"] for p in self.data["points"]], list(range(1994, 2025)))
+        self.assertEqual([p["year"] for p in self.data["points"]], list(range(1994, 2026)))
         for point in self.data["points"]:
             self.assertEqual(sum(point[k] for k in keys) + point["other"], point["total"])
             industry_sum = sum(point[f"sector{i}"] for i in range(1, 17))
@@ -41,8 +41,20 @@ class GdpTests(unittest.TestCase):
         production = json.loads((ROOT / "lib/reports/data/production.json").read_text(encoding="utf-8"), parse_float=Decimal)
         self.assertEqual(self.data["source"], next(s for s in production["sources"] if s["id"] == "industry"))
         for point, factory in zip(self.data["points"], production["industry"], strict=True):
+            self.assertEqual(point["year"], factory["year"])
+            self.assertEqual(point["sector2"], factory["mining"])
             self.assertEqual(point["sector3"], factory["manufacturing"])
             self.assertEqual(point["sector5"], factory["construction"])
+
+    def test_matches_december_headline_and_industry_provenance(self):
+        production = json.loads((ROOT / "lib/reports/data/production.json").read_text(encoding="utf-8"))
+        totals = json.loads((ROOT / "lib/reports/data/gdp-totals.json").read_text(encoding="utf-8"), parse_float=Decimal)
+        self.assertEqual(self.data["retrievedAt"], production["industryRetrievedAt"])
+        self.assertEqual([(p["year"], p["total"]) for p in self.data["points"]],
+                         [(p["year"], p["nominal"]) for p in totals["points"]])
+        self.assertEqual(self.data["points"][-1]["sector3"], Decimal("131704.4"))
+        self.assertEqual(self.data["points"][-1]["sector5"], Decimal("39270"))
+        self.assertEqual(production["industry"][-1]["total"], 171347.2)
 
     def test_rejects_corrupted_source_total(self):
         # The existing JSON provides a portable source-shaped fixture, so this test
