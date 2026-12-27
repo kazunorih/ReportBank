@@ -7,6 +7,35 @@ import ReportCharts from "./report-charts";
 import { getMarketChart } from "@/lib/reports/markets";
 import { withReportFigures } from "@/lib/reports/boj";
 import ObservationTabs from "./observation-tabs";
+import rates from "@/lib/reports/data/interest-rates.json";
+
+function InterestRates({ latest }: { latest?: typeof rates }) {
+  function current(key: keyof typeof rates) {
+    return latest && latest[key].date >= rates[key].date ? latest[key] : rates[key];
+  }
+  const flat = latest && latest.flat35.date >= rates.flat35.date ? latest.flat35 : rates.flat35;
+  return (
+    <section className="rounded-3xl border border-slate-200 bg-white p-6">
+      <h3 className="text-xl font-semibold">直近の金利（年率）</h3>
+      <dl className="mt-4 grid gap-5 sm:grid-cols-3">
+        {(["jgb10", "jgb30"] as const).map(key => {
+          const rate = current(key);
+          return <div key={key}>
+            <dt><a className="text-sm text-sky-700 underline" href="https://www.mof.go.jp/jgbs/reference/interest_rate/index.htm">国債{key === "jgb10" ? 10 : 30}年</a></dt>
+            <dd className="text-2xl font-semibold tabular-nums">{rate.value.toFixed(3)}%</dd>
+            <dd className="text-xs text-slate-600">{rate.date} 時点</dd>
+          </div>;
+        })}
+        <div>
+          <dt><a className="text-sm text-sky-700 underline" href="https://www.flat35.com/loan/lineup/flat35/index.html">フラット35（中間値）</a></dt>
+          <dd className="text-2xl font-semibold tabular-nums">{flat.value.toFixed(3)}%</dd>
+          <dd className="text-xs text-slate-600">{flat.date.slice(0, 7)} 適用分（{flat.minimum.toFixed(2)}～{flat.maximum.toFixed(2)}%）</dd>
+        </div>
+      </dl>
+      <p className="mt-4 text-xs leading-5 text-slate-600">フラット35は返済期間21～35年、融資率9割以下、新機構団信付きの最低金利と最高金利の中間値です。</p>
+    </section>
+  );
+}
 
 export const metadata: Metadata = {
   title: "金融統計 | 定点観測 | ReportBank",
@@ -39,6 +68,7 @@ export default async function WeeklyReportsPage({ searchParams }: { searchParams
             <span className="rounded-full bg-white px-4 py-2 ring-1 ring-slate-200">毎週金曜 23:00（日本時間）に新しい公表資料を確認</span>
           </div>
         </header>
+        <InterestRates latest={marketChart?.latestRates} />
         {marketChart && chartData ? <>
           <p className="text-sm leading-7 text-slate-600">TOPIXおよびFIGURE02～04の収集基準日：{marketChart.asOf}。PER・PBRの収録期間・取得日はFIGURE01に記載しています。貸出残高は日本銀行の提供CSVを使用（最新観測日：{chartData.series.find((series) => series.id === "otherLoans")?.latestDate}）。日本銀行の資産は財務諸表を使用（最新決算日：{chartData.series.find((series) => series.id === "bojStatementJgb")?.latestDate}）。</p>
           <ReportCharts report={chartData} />

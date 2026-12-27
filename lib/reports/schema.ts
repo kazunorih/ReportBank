@@ -93,6 +93,11 @@ export const marketChartSchema = z.object({
   }).optional(),
   topixMethod: z.literal("annual-close-v1"),
   flat35Method: z.literal("range-midpoint-v1"),
+  latestRates: z.object({
+    jgb10: z.object({ date, value: z.number().finite() }),
+    jgb30: z.object({ date, value: z.number().finite() }),
+    flat35: z.object({ date, value: z.number().finite(), minimum: z.number(), maximum: z.number() }),
+  }).optional(),
   asOf: date,
   periods: z.array(date).length(100),
   series: z.array(reportSchema.shape.series.element.extend({ values: z.array(z.number().finite().nullable()).length(100) })).transform((items) => items.filter((item) => item.id !== "jgb3")).pipe(z.array(reportSchema.shape.series.element.extend({ values: z.array(z.number().finite().nullable()).length(100) })).length(4)),
