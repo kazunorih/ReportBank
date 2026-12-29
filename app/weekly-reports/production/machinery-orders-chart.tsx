@@ -19,9 +19,9 @@ export default function MachineryOrdersChart() {
   const data = annualOrders.map(point => ({ ...point, domestic: point.domestic / 100, exports: point.exports / 100, total: point.total / 100 }));
   const left = barLabelScale(data.map(point => point.total));
   return <section className="min-w-0 rounded-2xl bg-white px-4 py-6 sm:p-6" aria-labelledby="machinery-orders">
-    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 03-1</p>
+    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 04-1</p>
     <h2 id="machinery-orders" className="mt-2 text-xl font-semibold sm:text-2xl">産業機械の受注</h2>
-    <p className="mt-3 text-sm leading-7 text-slate-500">FIGURE03「工業生産」を読み解く参考として、2020～2025年の各暦年（1～12月）と、2026年1～8月（8か月分）の受注額を、内需と輸出（外需）の積み上げ棒グラフで表示しています。2026年は途中経過であり、通年額とは対象期間が異なります。受注額はGDPの付加価値額にそのまま加算できる内訳ではありません。</p>
+    <p className="mt-3 text-sm leading-7 text-slate-500">FIGURE04「工業生産」を読み解く参考として、2020～2025年の各暦年（1～12月）と、2026年1～8月（8か月分）の受注額を、内需と輸出（外需）の積み上げ棒グラフで表示しています。2026年は途中経過であり、通年額とは対象期間が異なります。受注額はGDPの付加価値額にそのまま加算できる内訳ではありません。</p>
     <p className="mt-3 text-sm leading-7 text-slate-500">ここでいう産業機械は、工場・発電所・プラントなどで、生産やエネルギー供給、流体の移送、荷物の運搬などに使う機械・設備です。受注額の大きい代表的な8機種は、ボイラ・原動機（蒸気の発生や動力の供給）、化学機械〈冷凍機械を含む〉（化学製品の製造・冷却）、ポンプ（液体の移送）、運搬機械（クレーン・コンベヤなど）、圧縮機（空気・ガスの圧縮）、プラスチック加工機械（樹脂の成形・加工）、タンク（液体・ガスなどの貯蔵）、金属加工機械（金属の成形・加工）です。</p>
     <p className="mt-1 text-xs leading-6 text-slate-500">例は<a href="https://www.jsim.or.jp/pdf/statistical-data/a-1-54-00-00-00-202608.pdf#page=3" target="_blank" rel="noopener noreferrer" className="text-sky-700 underline">2026年8月資料の表2「産業機械 機種別受注状況」</a>に掲載された2025年度の受注額順。「その他機械」を除く上位8機種を挙げています。</p>
     <FixedAxisChart left={left} leftUnit="受注額（億円）" minWidth={1050} height={380} label="産業機械の内需・輸出別年次受注額">

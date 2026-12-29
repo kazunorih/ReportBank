@@ -25,7 +25,7 @@ const data = points.map(point => {
 export default function LabourForceChart() {
   const left = chartScale(points.map(point => Math.max(point.labourForce, point.employed) * 1.03));
   return <section className="min-w-0 rounded-2xl bg-white px-4 py-6 sm:p-6" aria-labelledby="monthly-labour-force">
-    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 01-3</p>
+    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 02-3</p>
     <h2 id="monthly-labour-force" className="mt-2 text-xl font-semibold sm:text-2xl">労働力人口と産業別就業者数（各年6月・12月）</h2>
     <p className="mt-3 text-sm leading-7 text-slate-500">{period(points[0].month)}～{period(points[points.length - 1].month)}の各年6月・12月について、全国・男女計・15歳以上の原数値（季節調整なし）を表示。{period(labour.rankingMonth)}の主な産業別就業者数の上位5産業を全期間で固定し、残りの就業者を「その他」に集約しています。各年の棒は左が6月、右が12月です。折れ線は労働力人口の公表総数です。</p>
     <FixedAxisChart left={left} leftUnit="人数（万人）" minWidth={data.length * 18} height={380} label="各年6月・12月の労働力人口と上位5産業別就業者数">

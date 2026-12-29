@@ -46,7 +46,7 @@ function Figure({ employment = false }: { employment?: boolean }) {
     { name: "新設工事", color: "#7bb9e5", line: false },
   ];
   return <section className="min-w-0 rounded-2xl bg-white px-4 py-6 sm:p-6" aria-labelledby={id}>
-    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE {employment ? "03-5" : "03-4"}</p>
+    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE {employment ? "04-5" : "04-4"}</p>
     <h2 id={id} className="mt-2 text-xl font-semibold sm:text-2xl">{title}</h2>
     <p className="mt-3 text-sm leading-7 text-slate-500">{first}～{last}年度の{employment ? "建設業者全体の一人あたり完成工事高を左軸の棒グラフ、就業者数を右軸の折れ線で表示。一人あたり完成工事高は完成工事高合計（元請＋下請）÷就業者数で計算しています。労働力調査の暦年平均とは対象・定義が異なり、建設工事施工統計調査の年度別公表値です。" : "元請完成工事高を、新設工事と維持・修繕工事の積み上げ棒グラフで表示。維持比率（維持・修繕工事高 ÷ 元請完成工事高合計 × 100）を右軸の折れ線で重ねています。"}</p>
     <FixedAxisChart left={left} right={rightScale} leftUnit={employment ? "一人あたり完成工事高（万円／人）" : "元請完成工事高（兆円）"} rightUnit={employment ? "就業者数（万人）" : "維持比率（%）"} rightTickSuffix={employment ? "" : "%"} minWidth={Math.max(900, data.length * 76 + 120)} height={380} label={`${title}の年度別推移`}>
@@ -65,7 +65,7 @@ function Figure({ employment = false }: { employment?: boolean }) {
     </FixedAxisChart>
     <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-600" aria-label="凡例">{legend.map(item => <li key={item.name} className="flex items-center gap-2"><span aria-hidden="true" className={item.line ? "h-0.5 w-4" : "h-3 w-3"} style={{ background: item.color }} />{item.name}</li>)}</ul>
     {!employment && <p className="mt-4 text-xs leading-6 text-slate-500">金額は名目値。棒の上は元請完成工事高合計（兆円・小数第1位）。原資料の億円単位の丸めにより、新設と維持・修繕の和が公表合計と1億円異なる年度があります。</p>}
-    {employment && <p className="mt-4 text-xs leading-6 text-slate-500">一人あたり完成工事高は名目金額で、棒の上は万円／人・小数第1位。完成工事高合計は元請・下請間の重複を含むため、FIGURE03-4の元請完成工事高とは範囲が異なり、付加価値ベースの労働生産性ではありません。</p>}
+    {employment && <p className="mt-4 text-xs leading-6 text-slate-500">一人あたり完成工事高は名目金額で、棒の上は万円／人・小数第1位。完成工事高合計は元請・下請間の重複を含むため、FIGURE04-4の元請完成工事高とは範囲が異なり、付加価値ベースの労働生産性ではありません。</p>}
     <SourceNote /><Values employment={employment} />
   </section>;
 }

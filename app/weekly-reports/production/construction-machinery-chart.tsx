@@ -21,9 +21,9 @@ export default function ConstructionMachineryChart() {
   const latest = data[data.length - 1];
   const left = chartScale(data.map(point => point.total * 1.08));
   return <section className="min-w-0 rounded-2xl bg-white px-4 py-6 sm:p-6" aria-labelledby="construction-machinery">
-    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 03-2</p>
+    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 04-2</p>
     <h2 id="construction-machinery" className="mt-2 text-xl font-semibold sm:text-2xl">建設機械の出荷</h2>
-    <p className="mt-3 text-sm leading-7 text-slate-500">FIGURE03「工業生産」を読み解く参考として、1995年から{period(latest.year, latest.months)}までの建設機械出荷額（国内・輸出の合計）を表示しています。通年は暦年（1～12月）で集計し、最新年の途中経過は対象月数を横軸に明示しています。{shipments.rankingYear}年の通年出荷額が大きい5分類を共通表示し、残りを「その他」にまとめています。</p>
+    <p className="mt-3 text-sm leading-7 text-slate-500">FIGURE04「工業生産」を読み解く参考として、1995年から{period(latest.year, latest.months)}までの建設機械出荷額（国内・輸出の合計）を表示しています。通年は暦年（1～12月）で集計し、最新年の途中経過は対象月数を横軸に明示しています。{shipments.rankingYear}年の通年出荷額が大きい5分類を共通表示し、残りを「その他」にまとめています。</p>
     <FixedAxisChart left={left} leftUnit="出荷額（億円）" minWidth={Math.max(900, data.length * 78 + 140)} height={380} label="建設機械の分類別暦年出荷額">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={plotMargin} accessibilityLayer>

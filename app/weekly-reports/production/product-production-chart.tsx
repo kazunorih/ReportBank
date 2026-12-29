@@ -22,7 +22,7 @@ export default function ProductProductionChart() {
   });
   const scale = barLabelScale(data.map(point => point.total));
   return <section className="min-w-0 rounded-2xl bg-white px-4 py-6 sm:p-6" aria-labelledby="product-production">
-    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 03-3</p>
+    <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 04-3</p>
     <h2 id="product-production" className="mt-2 text-xl font-semibold sm:text-2xl">品目別生産統計</h2>
     <p className="mt-3 text-sm leading-7 text-slate-500">{production.firstYear}～{production.latestYear}年の経済産業省生産動態統計年報から、暦年（1～12月）の生産金額を表示しています。年報全体のうち生産金額を数値で確認できる品目を対象に、{production.rankingYear}年の金額が大きい10品目を全期間で共通表示し、残りを「その他」にまとめています。棒の上は掲載した公表数値の合計（兆円、小数第1位まで）です。</p>
     <FixedAxisChart left={scale} leftUnit="生産金額（兆円、公表数値の合計）" minWidth={Math.max(900, data.length * 82 + 140)} height={380} label="品目別生産金額の暦年推移">

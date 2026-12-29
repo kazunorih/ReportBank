@@ -27,7 +27,7 @@ export default function RealGdpPerWorkerChart() {
 
   return (
     <section className="min-w-0 rounded-2xl bg-white px-4 py-6 sm:p-6" aria-labelledby="real-gdp-per-worker">
-      <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 01-4</p>
+      <p className="text-xs font-semibold tracking-widest text-sky-700">FIGURE 02-4</p>
       <h2 id="real-gdp-per-worker" className="mt-2 text-xl font-semibold sm:text-2xl">{title}</h2>
       <p className="mt-3 text-sm leading-7 text-slate-500">
         各年の暦年実質GDP（2020年連鎖価格）を、同じ年の10月の就業者総数（全国・男女計・原数値）で割った値です。両方の数値がそろう年を表示しています。
@@ -44,7 +44,7 @@ export default function RealGdpPerWorkerChart() {
         </ResponsiveContainer>
       </FixedAxisChart>
       <p className="mt-5 text-xs leading-6 text-slate-500">
-        実質GDPは内閣府「<a href={totals.indexUrl} className="text-sky-700 underline">{totals.releaseName}</a>」（{totals.releaseDate}公表）の暦年値を使用しています。FIGURE 01とは改訂時点が異なります。就業者総数はFIGURE 01-3と同じ総務省統計局「労働力調査」の10月分です。
+        実質GDPは内閣府「<a href={totals.indexUrl} className="text-sky-700 underline">{totals.releaseName}</a>」（{totals.releaseDate}公表）の暦年値を使用しています。FIGURE 02とは改訂時点が異なります。就業者総数はFIGURE 02-3と同じ総務省統計局「労働力調査」の10月分です。
       </p>
     </section>
   );

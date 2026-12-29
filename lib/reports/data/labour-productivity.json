@@ -1,0 +1,112 @@
+{
+  "sourceName": "日本生産性本部「日本の労働生産性の動向 2026」概要",
+  "sourceUrl": "https://www.jpc-net.jp/research/assets/pdf/trend_summary_2026.pdf#page=3",
+  "publishedOn": "2026-11-11",
+  "retrievedOn": "2026-12-29",
+  "points": [
+    {
+      "year": 2000,
+      "growth": 2.8
+    },
+    {
+      "year": 2001,
+      "growth": 1.2
+    },
+    {
+      "year": 2002,
+      "growth": 2.4
+    },
+    {
+      "year": 2003,
+      "growth": 1.4
+    },
+    {
+      "year": 2004,
+      "growth": 2.2
+    },
+    {
+      "year": 2005,
+      "growth": 1.7
+    },
+    {
+      "year": 2006,
+      "growth": 0.9
+    },
+    {
+      "year": 2007,
+      "growth": 1.3
+    },
+    {
+      "year": 2008,
+      "growth": -0.9
+    },
+    {
+      "year": 2009,
+      "growth": 0
+    },
+    {
+      "year": 2010,
+      "growth": 2.4
+    },
+    {
+      "year": 2011,
+      "growth": 0.5
+    },
+    {
+      "year": 2012,
+      "growth": 1.4
+    },
+    {
+      "year": 2013,
+      "growth": 2.2
+    },
+    {
+      "year": 2014,
+      "growth": -0.1
+    },
+    {
+      "year": 2015,
+      "growth": 1.7
+    },
+    {
+      "year": 2016,
+      "growth": 0.4
+    },
+    {
+      "year": 2017,
+      "growth": 0.5
+    },
+    {
+      "year": 2018,
+      "growth": -0.2
+    },
+    {
+      "year": 2019,
+      "growth": 0.1
+    },
+    {
+      "year": 2020,
+      "growth": 0.1
+    },
+    {
+      "year": 2021,
+      "growth": 2.7
+    },
+    {
+      "year": 2022,
+      "growth": 0.8
+    },
+    {
+      "year": 2023,
+      "growth": -0.2
+    },
+    {
+      "year": 2024,
+      "growth": 0.2
+    },
+    {
+      "year": 2025,
+      "growth": 1.4
+    }
+  ]
+}
